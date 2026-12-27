@@ -4,6 +4,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -318,9 +319,9 @@ var (
 		Short: "Initialize network configuration",
 		Long: `Initialize network configuration
 
-This stores the router address and a newly requested network API key in a local
-configuration file (.pb.yaml). This configuration can be used by Packet Broker
-command-line interfaces.`,
+This stores the router address and a newly requested network API key in the
+file specified by --config, or in .pb.yaml in the working directory by default.
+This configuration can be used by Packet Broker command-line interfaces.`,
 		Example: `
   Initialize configuration for a network:
     $ pbadmin network init --net-id 000013 \
@@ -354,6 +355,10 @@ Router addresses:
   eu.packetbroker.io    Europe, Middle East and Africa
   nam.packetbroker.io   Americas`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			configPath, err := networkInitConfigPath(cfgFile, cfgReadErr)
+			if err != nil {
+				return err
+			}
 			endpoint, _ := pbflag.GetEndpoint(cmd.Flags(), "")
 			req := &iampbv2.CreateNetworkAPIKeyRequest{
 				NetId:     uint32(endpoint.NetID),
@@ -374,10 +379,11 @@ Router addresses:
 			viper.Set("router-address", routerAddress)
 			viper.Set("client-id", res.GetKey().GetKeyId())
 			viper.Set("client-secret", res.GetKey().GetKey())
-			if err := viper.WriteConfigAs(".pb.yaml"); err != nil {
-				return fmt.Errorf("write config file .pb.yaml: %w", err)
+			viper.SetConfigPermissions(0o600)
+			if err := viper.WriteConfigAs(configPath); err != nil {
+				return fmt.Errorf("write config file %s: %w", configPath, err)
 			}
-			fmt.Fprintln(os.Stderr, "Saved configuration to .pb.yaml")
+			fmt.Fprintln(os.Stderr, "Saved configuration to", configPath)
 			if err := column.WriteKV(tabout,
 				"NetID", endpoint.NetID.String(),
 				"Tenant ID", endpoint.ID,
@@ -396,6 +402,17 @@ Router addresses:
 		},
 	}
 )
+
+func networkInitConfigPath(path string, readErr error) (string, error) {
+	if path == "" {
+		return ".pb.yaml", nil
+	}
+	// Allow a new file without overwriting an explicit file that failed to load.
+	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		return "", fmt.Errorf("cannot initialize %s: %w", path, readErr)
+	}
+	return path, nil
+}
 
 func networkSettingsFlags() *flag.FlagSet {
 	flags := new(flag.FlagSet)

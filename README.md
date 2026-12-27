@@ -53,6 +53,8 @@ $ pbadmin network init --net-id 000013 --tenant-id tenant-a \
     --router-address eu.packetbroker.io
 ```
 
+By default, `network init` writes `.pb.yaml` in the working directory. Pass `--config ./pb.yaml` to read and update that file instead. It will be created if it does not exist.
+
 >Run `$ pbadmin network init --help` with additional options and examples.
 
 Please copy the `API Key ID` that is printed. Your Packet Broker administrator needs to approve the API key before it can be used.

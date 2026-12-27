@@ -23,8 +23,9 @@ import (
 )
 
 var (
-	cfgFile string
-	debug   bool
+	cfgFile    string
+	cfgReadErr error
+	debug      bool
 
 	ctx    = context.Background()
 	logger *zap.Logger
@@ -101,7 +102,8 @@ func initConfig() {
 	viper.AutomaticEnv()
 	viper.SetEnvPrefix("pb")
 	viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
-	if err := config.ReadInConfig(); err != nil {
-		fmt.Fprintln(os.Stderr, "Warning:", err)
+	cfgReadErr = config.ReadInConfig()
+	if cfgReadErr != nil {
+		fmt.Fprintln(os.Stderr, "Warning:", cfgReadErr)
 	}
 }
