@@ -4,11 +4,36 @@
 package cmd
 
 import (
+	"errors"
+	"fmt"
+	"os"
 	"strconv"
 	"testing"
 
 	packetbroker "github.com/packetbroker/go-api/v3"
 )
+
+func TestNetworkInitConfigPath(t *testing.T) {
+	t.Parallel()
+
+	path, err := networkInitConfigPath("", nil)
+	if err != nil || path != ".pb.yaml" {
+		t.Fatalf("default path = %q, err = %v", path, err)
+	}
+
+	const custom = "./pb.yaml"
+	for _, readErr := range []error{nil, fmt.Errorf("read config file: %w", os.ErrNotExist)} {
+		path, err := networkInitConfigPath(custom, readErr)
+		if err != nil || path != custom {
+			t.Fatalf("explicit path with read error %v = %q, err = %v", readErr, path, err)
+		}
+	}
+
+	malformed := errors.New("invalid YAML")
+	if _, err := networkInitConfigPath(custom, malformed); !errors.Is(err, malformed) {
+		t.Fatalf("expected the configuration read error, got %v", err)
+	}
+}
 
 func TestMergeDevAddrBlocks(t *testing.T) {
 	t.Parallel()
